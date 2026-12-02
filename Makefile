@@ -1,4 +1,4 @@
-.PHONY: install db run test lint format notebook dfd
+.PHONY: install db run test lint format notebook dfd train agent
 
 install:
 	python -m pip install -r requirements.txt
@@ -23,3 +23,9 @@ notebook:
 
 dfd:
 	python others/generate_dfd.py
+
+train:
+	cd fastapi && python -m ml.train
+
+agent:
+	python agente/atendente.py

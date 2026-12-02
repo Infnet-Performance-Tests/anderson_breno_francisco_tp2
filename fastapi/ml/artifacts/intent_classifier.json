@@ -1,0 +1,24 @@
+{
+  "model_version": "tfidf-logreg-v1",
+  "classes": [
+    "billing_inquiry",
+    "cancellation_request",
+    "product_inquiry",
+    "refund_request",
+    "technical_issue"
+  ],
+  "sha256": "fba069e330c99d0a6e06921924ebcc14be9dbb5d0adb093d5c2dcc8dc6b71520",
+  "trained_at": "2026-12-02T16:20:08+00:00",
+  "sklearn_version": "1.9.1",
+  "python_version": "3.12.14",
+  "dataset": "Bitext customer support (27 inten\u00e7\u00f5es -> 5 classes do projeto)",
+  "best_params": {
+    "clf__C": 10.0,
+    "tfidf__min_df": 1,
+    "tfidf__ngram_range": [
+      1,
+      1
+    ]
+  },
+  "test_f1_macro": 0.9977907114390223
+}

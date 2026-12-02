@@ -11,6 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "fastapi"))
+sys.path.insert(0, str(ROOT))  # pacote agente/ (TP4)
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

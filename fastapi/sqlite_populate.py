@@ -7,6 +7,7 @@ Uso (a partir da pasta fastapi/):
     python sqlite_populate.py            # popula o database.db (cria o schema se faltar)
 """
 
+import os
 import sqlite3
 from datetime import UTC, datetime
 
@@ -38,7 +39,7 @@ def _now() -> str:
 def populate(conn: sqlite3.Connection) -> None:
     conn.executemany(
         "INSERT OR IGNORE INTO users (username, hashed_password) VALUES (?, ?)",
-        [(u, hash_password(p)) for u, p in SEED_USERS],
+        [(u, hash_password(os.getenv(f"DEMO_{u.upper()}_PASSWORD", p))) for u, p in SEED_USERS],
     )
     ids = {u: i for i, u in conn.execute("SELECT id, username FROM users")}
     owners_with_data = {

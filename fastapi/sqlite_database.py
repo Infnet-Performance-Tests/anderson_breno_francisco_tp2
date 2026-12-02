@@ -35,8 +35,9 @@ CREATE INDEX IF NOT EXISTS ix_predictions_owner_id ON predictions (owner_id);
 """
 
 
-def init_db(db_path: Path | str = DB_PATH, reset: bool = False) -> Path:
+def init_db(db_path: Path | str = DB_PATH, reset: bool = False, *, seed: bool = True) -> Path:
     db_path = Path(db_path)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
     if reset and db_path.exists():
         db_path.unlink()
 
@@ -44,8 +45,10 @@ def init_db(db_path: Path | str = DB_PATH, reset: bool = False) -> Path:
     try:
         conn.execute("PRAGMA foreign_keys = ON")
         conn.executescript(SCHEMA)
-        if conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
-            populate(conn)
+        if seed:
+            conn.execute("BEGIN IMMEDIATE")
+            if conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
+                populate(conn)
         conn.commit()
     finally:
         conn.close()

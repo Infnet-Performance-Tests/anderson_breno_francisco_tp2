@@ -22,6 +22,14 @@ O projeto avança em duas frentes:
 O TP3 é o pivô entre as duas fases: consolida o que foi construído, documenta as limitações e
 planeja a fase preditiva e o teste adversarial ([`others/planejamento_tp3.md`](others/planejamento_tp3.md)).
 
+O TP4 entrega a fase preditiva:
+
+- um classificador TF-IDF + Regressão Logística ajustado com GridSearchCV
+  ([`others/classificador_tp4.md`](others/classificador_tp4.md));
+- a rota `POST /classify`, que serve esse modelo;
+- um agente de atendimento feito com o OpenAI Agents SDK, que usa a rota como ferramenta
+  ([`agente/README.md`](agente/README.md)).
+
 ---
 
 ## Estrutura de pastas
@@ -38,10 +46,15 @@ planeja a fase preditiva e o teste adversarial ([`others/planejamento_tp3.md`](o
 ├── .github/workflows/ci.yml      # CI: lint + pytest tests/ -v a cada push
 │
 ├── data/
-│   └── customer_support_tickets.csv   # dataset original do Kaggle, sem alterações
+│   ├── customer_support_tickets.csv   # dataset original do Kaggle, sem alterações
+│   └── bitext_customer_support.csv    # dataset de intenções da Bitext (treino do TP4)
 │
 ├── eda/
 │   └── eda_tp3.ipynb             # EDA completa (TP1, TP2 e TP3), já executada
+│
+├── agente/
+│   ├── atendente.py              # agente OpenAI Agents SDK que usa POST /classify (TP4)
+│   └── README.md                 # como rodar e a conversa de demonstração
 │
 ├── fastapi/                      # código-fonte da aplicação
 │   ├── main.py                   # ponto de entrada (uvicorn main:app)
@@ -51,9 +64,16 @@ planeja a fase preditiva e o teste adversarial ([`others/planejamento_tp3.md`](o
 │   ├── database.db               # banco SQLite com usuários e predictions de exemplo
 │   ├── sqlite_database.py        # cria o schema e faz a população inicial (sqlite3)
 │   ├── sqlite_populate.py        # popula usuários e predictions (sqlite3, idempotente)
+│   ├── ml/                       # classificador de intenção (TP4)
+│   │   ├── train.py              #   treino, GridSearchCV e avaliação (python -m ml.train)
+│   │   ├── classifier.py         #   carrega o modelo (confere o SHA-256) e faz a inferência
+│   │   ├── constants.py          #   caminhos, versão e mapeamento Bitext -> 5 classes
+│   │   ├── artifacts/            #   intent_classifier.joblib + metadados (.json)
+│   │   └── reports/              #   metrics.json, relatório por classe, matriz de confusão
 │   ├── routes/                   # endpoints HTTP
 │   │   ├── health.py             #   GET  /health
 │   │   ├── auth.py               #   POST /auth/token        (rate limit 10/min)
+│   │   ├── classify.py           #   POST /classify          (protegida, modelo treinado)
 │   │   ├── predict.py            #   POST /predict           (protegida)
 │   │   ├── predictions.py        #   GET  /predictions[/{id}] (protegidas, ownership)
 │   │   ├── docs.py               #   GET  /docs              (Swagger com SRI + CSP)
@@ -63,7 +83,7 @@ planeja a fase preditiva e o teste adversarial ([`others/planejamento_tp3.md`](o
 │   ├── application/              # casos de uso (fronteira entre rotas e domínio)
 │   └── domain/                   # conceitos de negócio (enum das 5 intenções)
 │
-├── tests/                        # suíte pytest + TestClient (47 testes)
+├── tests/                        # suíte pytest + TestClient (70 testes)
 │
 ├── zap/
 │   ├── scan_passivo_zap_TP3.md   # análise dos findings Medium/High do TP3
@@ -73,6 +93,8 @@ planeja a fase preditiva e o teste adversarial ([`others/planejamento_tp3.md`](o
 │   └── tp2/                      # relatórios do TP2, preservados
 │
 ├── others/
+│   ├── classificador_tp4.md      # desempenho do classificador e do GridSearchCV (TP4)
+│   ├── deploy_tp4.md             # publicação da API no Render
 │   ├── planejamento_tp3.md       # modelo candidato, CountVectorizer e alvo do pentest
 │   ├── hipoteses.md              # hipóteses sobre as intenções (TP1)
 │   ├── dfd.png / dfd-and-cia.md  # DFD, trust boundaries e análise CIA (TP1)
@@ -109,6 +131,11 @@ cp .env.example .env             # troque JWT_SECRET_KEY por: openssl rand -hex 
 ---
 
 ## Banco de dados
+
+A API cria o esquema SQLite na inicialização, no caminho de `DATABASE_PATH` quando definido.
+Para carregar as contas e previsões de demonstração em um banco vazio, configure
+`SEED_DEMO_DATA=1`. Veja o [plano de publicação do TP4](others/deploy_tp4.md) para a
+configuração do Render.
 
 O `fastapi/database.db` já vem criado e populado. Para recriá-lo ou populá-lo:
 
@@ -154,7 +181,8 @@ Com Docker: `docker compose up --build`.
 | --- | --- | --- | --- |
 | `GET` | `/health` | Não | Verifica se a API está ativa. |
 | `POST` | `/auth/token` | Não (rate limit) | Recebe `username`/`password` (form) e devolve um JWT válido por 30 min. |
-| `POST` | `/predict` | **Bearer** | Classifica o texto e grava a prediction para o usuário autenticado. |
+| `POST` | `/classify` | **Bearer** | Passa o texto pelo modelo treinado e devolve intenção, probabilidade e as 5 probabilidades. Não grava nada. |
+| `POST` | `/predict` | **Bearer** | Classifica o texto com o mesmo modelo e grava a prediction para o usuário autenticado. |
 | `GET` | `/predictions` | **Bearer** | Lista apenas as predictions do usuário autenticado. |
 | `GET` | `/predictions/{id}` | **Bearer** | Devolve a prediction se for do usuário; caso contrário, `404`. |
 | `GET` | `/docs` | Não | Swagger UI. |
@@ -163,16 +191,22 @@ Com Docker: `docker compose up --build`.
 TOKEN=$(curl -s -X POST http://127.0.0.1:8000/auth/token \
   -d "username=alice&password=alice123" | python -c "import sys,json;print(json.load(sys.stdin)['access_token'])")
 
+curl -X POST http://127.0.0.1:8000/classify -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"text":"I want my money back"}'
+# {"intent":"refund_request","confidence":0.996,"probabilities":{"billing_inquiry":0.001,
+#  "cancellation_request":0.001,"product_inquiry":0.001,"refund_request":0.996,
+#  "technical_issue":0.002},"model_version":"tfidf-logreg-v1"}   (valores arredondados)
+
 curl -X POST http://127.0.0.1:8000/predict -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" -d '{"text":"I was charged twice"}'
-# {"id":6,"intent":"product_inquiry","confidence":1.0,"model_version":"stub-v0"}
+  -H "Content-Type: application/json" -d '{"text":"I need a copy of my invoice"}'
+# {"id":6,"intent":"billing_inquiry","confidence":0.93...,"model_version":"tfidf-logreg-v1"}
 
 curl http://127.0.0.1:8000/predictions/3 -H "Authorization: Bearer $TOKEN"
 # {"detail":"Prediction not found"}   <- a prediction 3 é do bob
 ```
 
-A rota `/predict` ainda devolve uma intenção fixa (`stub-v0`). O classificador entra no TP4,
-sem mudar o contrato HTTP.
+Desde o TP4, `/predict` usa o classificador treinado no lugar do stub (`stub-v0`). O contrato
+HTTP continua o mesmo.
 
 ---
 
@@ -182,7 +216,7 @@ sem mudar o contrato HTTP.
 pytest tests/ -v
 ```
 
-São **47 testes**, todos usando o app real com `TestClient` e um banco SQLite temporário (o
+São **70 testes**, todos usando o app real com `TestClient` e um banco SQLite temporário (o
 `database.db` versionado não é alterado):
 
 | Arquivo | Controle verificado |
@@ -191,7 +225,9 @@ São **47 testes**, todos usando o app real com `TestClient` e um banco SQLite t
 | `test_acesso_outro_usuario.py` | **BOLA**: um usuário não lê nem lista predictions de outro (`404`, com a mesma resposta de um ID inexistente) |
 | `test_campo_extra.py` | **Validação de entrada**: campos extras (`extra="forbid"`), texto vazio ou longo demais, tipo errado, JSON malformado e IDs inválidos devolvem `422` |
 | `test_rate_limit.py` | **Rate limiting**: a 11ª requisição em 1 minuto a `/auth/token` recebe `429`, mesmo com a senha certa; as outras rotas não são afetadas |
-| `test_sem_token.py` | **Rota protegida**: `/predict`, `/predictions` e `/predictions/{id}` recusam requisição sem token, com token inválido ou com esquema diferente de Bearer |
+| `test_sem_token.py` | **Rota protegida**: `/classify`, `/predict`, `/predictions` e `/predictions/{id}` recusam requisição sem token, com token inválido ou com esquema diferente de Bearer |
+| `test_classify.py` | **TP4**: contrato de `/classify` (intenção = classe mais provável, probabilidades somam 1), acerto em frases claras das 5 classes, nada gravado no banco, `422` para body inválido, `/predict` e `/classify` com o mesmo modelo e recusa de artefato adulterado (SHA-256) |
+| `test_agente.py` | **TP4**: a ferramenta do agente faz login, chama o `/classify` real com Bearer e renova o token expirado; o agente tem a ferramenta e o prompt de atendimento (sem chamar LLM) |
 | `test_headers_cors.py` | Headers HSTS, CSP, X-Frame-Options e X-Content-Type-Options; CORS só para origens da allowlist |
 | `test_health_docs.py` | `/health`, `/docs` com CSP e SRI (regressão dos findings do ZAP) e OpenAPI documentando segurança e respostas |
 
@@ -209,6 +245,65 @@ na aba **Actions** do repositório.
 [#40384632722](https://github.com/Infnet-Performance-Tests/anderson_breno_francisco_tp2/actions/runs/40384632722)
 (push na branch `tp3`, 26/10/2026), com o job *Tests (pytest)* concluído em 56 s:
 `ruff check .` → `All checks passed!` e `pytest tests/ -v` → `47 passed`.
+
+---
+
+## TP4 — classificador, endpoint /classify e agente
+
+### 1. Classificador (tarefas 1 e 3)
+
+```bash
+cd fastapi
+python -m ml.train      # ~30 s: baselines, GridSearchCV, avaliação e artefato
+```
+
+O pipeline é **TF-IDF + Regressão Logística**, treinado com o dataset de intenções da Bitext.
+As intenções da Bitext foram agrupadas nas 5 classes do projeto; é a opção C do planejamento do
+TP3, porque o texto do Kaggle não prevê a intenção. O GridSearchCV testou 27 combinações de
+`ngram_range`, `min_df` e `C` (3 valores cada), com 5 folds e otimizando macro-F1.
+
+| Modelo (conjunto de teste, 2.984 mensagens) | macro-F1 | ROC-AUC |
+| --- | --- | --- |
+| Baseline: sempre a classe mais frequente | 0,085 | 0,500 |
+| TF-IDF + LogReg, configuração padrão | 0,9964 | 0,99999 |
+| **TF-IDF + LogReg, melhores parâmetros** (`ngram_range=(1,1)`, `min_df=1`, `C=10`) | **0,9978** | ≈ 1,000 |
+
+[`others/classificador_tp4.md`](others/classificador_tp4.md) traz:
+
+- o mapeamento das classes;
+- precision, recall e F1 por classe;
+- a matriz de confusão;
+- a tabela completa da busca e o ganho obtido (de 10 para 6 erros no teste);
+- as limitações. Entre elas: 14% das frases de teste repetem frases do treino, e o modelo
+  acertou 5 de 8 frases escritas pela equipe.
+
+### 2. Endpoint `POST /classify` (tarefa 2)
+
+- **Autenticação:** exige JWT, com a mesma dependência `CurrentUser` das outras rotas.
+- **Entrada:** aceita só `{"text": "..."}`, com 1 a 5.000 caracteres e `extra="forbid"`.
+- **Saída:** a intenção prevista, a probabilidade dela e a probabilidade de cada classe.
+- **Modelo:** é o pipeline salvo com **joblib** em
+  `fastapi/ml/artifacts/intent_classifier.joblib`. A API carrega esse arquivo uma vez, na
+  inicialização.
+- **Integridade do artefato:** antes de desserializar, a API compara o SHA-256 do arquivo com o
+  registrado no treino (`intent_classifier.json`). Um artefato diferente impede a API de subir.
+  O caminho é fixo no código, porque joblib usa pickle.
+- **Sem gravação:** diferente de `/predict`, a rota não grava o texto no banco.
+
+O `scikit-learn` está fixado em `1.9.x` no `requirements.txt`. Um pickle só é garantido na
+mesma versão do scikit-learn que o gerou.
+
+### 3. Agente de atendimento (tarefa 4)
+
+[`agente/atendente.py`](agente/atendente.py) monta um `Agent` do **OpenAI Agents SDK**:
+
+- o system prompt é de atendimento ao cliente;
+- a ferramenta `@function_tool classificar_intencao` faz login na API e chama `POST /classify`;
+- `Runner.run` executa o ciclo, e o histórico passa de um turno para o outro.
+
+O modelo de linguagem é configurável: OpenAI, ou qualquer endpoint compatível, como Ollama ou
+Groq. Instruções e a conversa de demonstração com 4 turnos estão em
+[`agente/README.md`](agente/README.md).
 
 ---
 
@@ -300,11 +395,24 @@ O DFD e a análise CIA do TP1 estão em [`others/dfd.png`](others/dfd.png) e
 `Customer Name` e `Customer Email` são dados pessoais. Não aparecem em gráficos, logs,
 respostas da API nem exemplos.
 
+### Dataset de treino do classificador (TP4)
+
+| Item | Valor |
+| --- | --- |
+| Nome | Bitext Customer Support LLM Chatbot Training Dataset |
+| Publicador | Bitext (Hugging Face) |
+| URL | https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset |
+| Licença | CDLA-Sharing 1.0 |
+| Cópia local | `data/bitext_customer_support.csv`, sem alterações |
+| Tamanho | 26.872 mensagens × 5 colunas (`flags`, `instruction`, `category`, `intent`, `response`), 27 intenções |
+
 ---
 
 ## Referências
 
 - [Customer Support Ticket Dataset (Kaggle)](https://www.kaggle.com/datasets/suraj520/customer-support-ticket-dataset/data)
+- [Bitext Customer Support Dataset (Hugging Face)](https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset)
+- [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/)
 - [FastAPI — Security](https://fastapi.tiangolo.com/tutorial/security/)
 - [OWASP API Security Top 10](https://owasp.org/API-Security/)
 - [OWASP ZAP — Docker scans](https://www.zaproxy.org/docs/docker/)

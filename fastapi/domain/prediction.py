@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from enum import StrEnum
 
 
@@ -17,3 +18,4 @@ class Prediction:
     intent: Intent
     confidence: float
     model_version: str
+    probabilities: Mapping[Intent, float] = field(default_factory=dict)

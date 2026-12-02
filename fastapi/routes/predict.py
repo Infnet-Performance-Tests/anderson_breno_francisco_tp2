@@ -23,7 +23,8 @@ router = APIRouter(tags=["prediction"])
         "gravada com `owner_id` igual ao usuário autenticado e pode ser consultada depois em "
         "`GET /predictions/{prediction_id}`.\n\n"
         "O body aceita **somente** o campo `text`; qualquer campo extra devolve `422`. "
-        "Enquanto o classificador não é treinado, a resposta vem de um stub (`stub-v0`)."
+        "A intenção vem do mesmo classificador treinado de `POST /classify` "
+        "(`tfidf-logreg-v1`)."
     ),
     responses={
         **UNAUTHORIZED,

@@ -48,6 +48,7 @@ def test_openapi_documenta_autenticacao_e_respostas(client):
     assert "OAuth2PasswordBearer" in spec["components"]["securitySchemes"]
     for path, method in [
         ("/predict", "post"),
+        ("/classify", "post"),
         ("/predictions", "get"),
         ("/predictions/{prediction_id}", "get"),
     ]:

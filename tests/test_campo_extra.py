@@ -61,7 +61,7 @@ def test_body_valido_continua_funcionando(client, admin_headers):
     assert resp.status_code == 200
     body = resp.json()
     assert set(body) == {"id", "intent", "confidence", "model_version"}
-    assert body["model_version"] == "stub-v0"
+    assert body["model_version"] == "tfidf-logreg-v1"
 
 
 def test_modelo_de_request_herda_da_base_estrita():

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 @dataclass(frozen=True, slots=True)
 class Settings:
     app_name: str = "Secure Support Agent Lab"
-    app_version: str = "0.3.0"
+    app_version: str = "0.4.0"
 
     # TP3: as credenciais deixaram de ficar em código. Os usuários vivem na tabela
     # `users` do database.db, com senha em hash PBKDF2 (security/passwords.py).

@@ -4,6 +4,7 @@ import pytest
 
 PROTECTED_ROUTES = [
     ("post", "/predict", {"json": {"text": "hello"}}),
+    ("post", "/classify", {"json": {"text": "hello"}}),
     ("get", "/predictions", {}),
     ("get", "/predictions/1", {}),
 ]
