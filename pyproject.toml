@@ -10,7 +10,9 @@ addopts = "-q"
 line-length = 100
 target-version = "py312"
 src = ["fastapi"]
-extend-exclude = [".venv", "eda"]
+# pentest/evidencias/: scripts de evidência do teste adversarial, preservados como
+# foram executados (não são código da aplicação, então ficam fora do lint).
+extend-exclude = [".venv", "eda", "pentest"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
