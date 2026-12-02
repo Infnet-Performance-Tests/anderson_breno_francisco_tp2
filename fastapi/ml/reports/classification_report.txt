@@ -1,0 +1,11 @@
+                      precision    recall  f1-score   support
+
+     billing_inquiry     1.0000    0.9938    0.9969       800
+cancellation_request     0.9983    1.0000    0.9992       589
+     product_inquiry     1.0000    1.0000    1.0000       598
+      refund_request     1.0000    0.9983    0.9992       598
+     technical_issue     0.9876    1.0000    0.9938       399
+
+            accuracy                         0.9980      2984
+           macro avg     0.9972    0.9984    0.9978      2984
+        weighted avg     0.9980    0.9980    0.9980      2984

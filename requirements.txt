@@ -6,10 +6,20 @@ python-multipart>=0.0.20,<1.0
 slowapi>=0.1.9,<1.0
 sqlmodel>=0.0.24,<1.0
 
-# EDA (obrigatório para executar o notebook em eda/)
+# Classificador (a API carrega fastapi/ml/artifacts/intent_classifier.joblib).
+# O artefato foi gerado com scikit-learn 1.9.1: um pickle só é garantido na mesma versão
+# menor, por isso a faixa é estreita. Ao mudar a versão, rode `python -m ml.train` de novo.
+scikit-learn>=1.9.1,<1.10
+joblib>=1.4,<2.0
+
+# Agente de atendimento (agente/): OpenAI Agents SDK
+openai-agents>=0.26,<1.0
+
+# EDA e treino (notebook em eda/ e fastapi/ml/train.py)
 pandas>=2.3,<3.0
 matplotlib>=3.10,<4.0
 seaborn>=0.13,<1.0
+scipy>=1.14,<2.0
 jupyter>=1.1,<2.0
 
 # Testes e qualidade (opcional)

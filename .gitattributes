@@ -1,0 +1,15 @@
+# Arquivos binários: nunca aplicar conversão de fim de linha (evita corromper o
+# PDF do pentest, o modelo serializado e as imagens em qualquer checkout).
+*.pdf   binary
+*.joblib binary
+*.png   binary
+*.db    binary
+*.ipynb -text
+
+# Código e texto: normalizar para LF no repositório.
+*.py    text eol=lf
+*.md    text eol=lf
+*.txt   text eol=lf
+*.json  text eol=lf
+*.yml   text eol=lf
+*.toml  text eol=lf

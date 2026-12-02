@@ -3,14 +3,16 @@
 # Este arquivo concentra apenas a configuração das ferramentas de qualidade.
 
 [tool.pytest.ini_options]
-testpaths = ["fastapi/tests", "tests"]
+testpaths = ["tests"]
 addopts = "-q"
 
 [tool.ruff]
 line-length = 100
 target-version = "py312"
 src = ["fastapi"]
-extend-exclude = [".venv", "eda"]
+# pentest/evidencias/: scripts de evidência do teste adversarial, preservados como
+# foram executados (não são código da aplicação, então ficam fora do lint).
+extend-exclude = [".venv", "eda", "pentest"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
@@ -19,11 +21,18 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 # Módulos locais da aplicação: vivem na raiz de `fastapi/` e são importados
 # de forma absoluta, já que a app é executada de dentro desse diretório.
 known-first-party = [
+    "agente",
     "application",
     "config",
+    "conftest",
+    "crud",
+    "database",
     "domain",
     "main",
+    "ml",
     "models",
     "routes",
     "security",
+    "sqlite_database",
+    "sqlite_populate",
 ]
